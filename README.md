@@ -159,8 +159,9 @@ Python / FastAPI, PydanticAI agent runtime, Postgres, Redis + arq workers, MCP f
 ## Starter models
 
 The starter registry includes GPT-6 Sol (`openai:gpt-6-sol`), GPT-6 Astra
-(`openai:gpt-6-astra`), GPT-6 Luna (`openai:gpt-6-luna`), and Claude Opus 5.5
-(`anthropic:claude-opus-5-5`).
+(`openai:gpt-6-astra`), GPT-6 Luna (`openai:gpt-6-luna`), Claude Opus 5.5
+(`anthropic:claude-opus-5-5`), Claude Opus 5.6 (`anthropic:claude-opus-5-6`),
+and Claude Sonnet 5.6 (`anthropic:claude-sonnet-5-6`).
 After updating an existing installation, run `sleeper seed-models` or
 `docker compose exec api sleeper seed-models` to register them. Seeding is
 idempotent and preserves existing registrations and agent model selections.
@@ -168,9 +169,11 @@ Configure an `openai` or `anthropic` provider credential at agent, team, or
 tenant scope, or set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in the worker/API
 environment.
 
-GPT-6 uses the Responses API for reasoning and tool calls. Opus 5.5 uses native
-structured output for output schemas; it does not support disabling thinking
-or forcing tool use. See the [OpenAI model guide](https://developers.openai.com/api/docs/guides/latest-model)
+GPT-6 uses the Responses API for reasoning and tool calls. Opus 5.5, Opus 5.6,
+and Sonnet 5.6 use native structured output for output schemas; they do not
+support disabling thinking or forcing tool use. Opus 5.6 requires 30-day data
+retention on the Anthropic organization, so a zero-data-retention organization
+needs Anthropic's authorization to use it. See the [OpenAI model guide](https://developers.openai.com/api/docs/guides/latest-model)
 and [Opus 5.5 migration guide](https://platform.claude.com/docs/en/models/opus-5-5/migration-guide)
 when configuring model-specific Params.
 

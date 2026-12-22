@@ -174,6 +174,13 @@ def _is_upstream_failure(error: UnexpectedModelBehavior) -> bool:
     return "finish_reason" in message and "input_value='error'" in message
 
 
+# Models genai-prices has no entry for, priced as a model with the same rates.
+_PRICE_EQUIVALENTS = {
+    "claude-opus-5-6": "claude-opus-5-5",
+    "claude-sonnet-5-6": "claude-sonnet-5-5",
+}
+
+
 def _calc_cost(usage: RunUsage, model_name: str) -> tuple[Decimal, bool]:
     """Returns (cost, priced). An unpriced model costs 0 and says so.
 
@@ -190,7 +197,8 @@ def _calc_cost(usage: RunUsage, model_name: str) -> tuple[Decimal, bool]:
     try:
         from genai_prices import calc_price
 
-        return Decimal(str(calc_price(usage, model_ref=model_name).total_price)), True
+        price_ref = _PRICE_EQUIVALENTS.get(model_name, model_name)
+        return Decimal(str(calc_price(usage, model_ref=price_ref).total_price)), True
     except Exception:
         return Decimal(0), False
 

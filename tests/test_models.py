@@ -1,18 +1,22 @@
 """Starter model registration and provider request compatibility."""
 
+from decimal import Decimal
+
 import pytest
 from pydantic_ai.models import infer_model
 from pydantic_ai.models.anthropic import AnthropicModel
 from pydantic_ai.models.openai import OpenAIResponsesModel
+from pydantic_ai.usage import RunUsage
 from sqlalchemy import select
 
 from sleeper_service.cli.main import _seed_models
 from sleeper_service.db.models import Model
 from sleeper_service.db.session import get_sessionmaker
 from sleeper_service.runtime.providers import build_model, validate_model_registration
+from sleeper_service.runtime.runner import _calc_cost
 
 
-async def test_seed_models_registers_gpt6_and_opus55_once():
+async def test_seed_models_registers_starter_models_once():
     await _seed_models()
     async with get_sessionmaker()() as db:
         first = {row.id for row in await db.scalars(select(Model))}
@@ -27,7 +31,9 @@ async def test_seed_models_registers_gpt6_and_opus55_once():
         ("openai", "gpt-6-luna"),
         ("openai", "gpt-6-terra"),
         ("anthropic", "claude-opus-5-5"),
+        ("anthropic", "claude-opus-5-6"),
         ("anthropic", "claude-sonnet-5-5"),
+        ("anthropic", "claude-sonnet-5-6"),
         ("anthropic", "claude-haiku-5-5"),
         ("anthropic", "claude-fable-5-1"),
         ("anthropic", "claude-fable-5-2"),
@@ -64,14 +70,26 @@ def test_gpt6_uses_responses_with_scoped_or_environment_credentials(monkeypatch,
 
 
 @pytest.mark.filterwarnings("error:`ModelProfile` key")
+@pytest.mark.parametrize("name", ["claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-6"])
 @pytest.mark.parametrize("scoped_key", [None, "scoped-key"])
-def test_opus55_uses_native_output_without_forced_tools(monkeypatch, scoped_key):
+def test_claude_uses_native_output_without_forced_tools(monkeypatch, name, scoped_key):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "environment-key")
-    model = infer_model(build_model("anthropic:claude-opus-5-5", scoped_key))
+    model = infer_model(build_model(f"anthropic:{name}", scoped_key))
     assert isinstance(model, AnthropicModel)
-    assert model.model_name == "claude-opus-5-5"
+    assert model.model_name == name
     assert model.client.api_key == (scoped_key or "environment-key")
     assert model.profile["default_structured_output_mode"] == "native"
     assert model.profile["supports_json_schema_output"]
     assert model.profile["thinking_always_enabled"]
     assert not model.profile["supports_forced_tool_choice"]
+    assert model.profile["anthropic_binds_thinking_blocks"]
+    assert model.profile["anthropic_supports_fast_speed"] == (name == "claude-opus-5-5")
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [("claude-opus-5-6", Decimal("24")), ("claude-sonnet-5-6", Decimal("12"))],
+)
+def test_claude_56_cost_counts_toward_spending_limits(name, expected):
+    usage = RunUsage(input_tokens=1_000_000, output_tokens=1_000_000)
+    assert _calc_cost(usage, name) == (expected, True)
