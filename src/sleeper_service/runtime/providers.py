@@ -192,18 +192,25 @@ def build_model(model_string: str, api_key: str | None) -> PaiModel | str:
             model_name, provider=OpenAIProvider(api_key=api_key), profile=profile
         )
 
-    if provider_name == "anthropic" and model_name == "claude-opus-5-5":
+    if provider_name == "anthropic" and model_name in {
+        "claude-opus-5-5",
+        "claude-opus-5-6",
+        "claude-sonnet-5-6",
+    }:
         from pydantic_ai.models.anthropic import AnthropicModel
         from pydantic_ai.profiles.anthropic import anthropic_model_profile
         from pydantic_ai.providers.anthropic import AnthropicProvider
 
         # Opus 5.5 always reasons and rejects forced tool use, so schemas use
-        # native structured output instead of forcing an output tool.
-        profile = anthropic_model_profile(model_name)
+        # native structured output instead of forcing an output tool. Opus 5.6
+        # and Sonnet 5.6 share those constraints, but pydantic-ai matches them
+        # to the Claude 5 profiles by prefix, so all three use Opus 5.5's.
+        profile = anthropic_model_profile("claude-opus-5-5")
         profile.update(
             thinking_always_enabled=True,
             supports_forced_tool_choice=False,
             default_structured_output_mode="native",
+            anthropic_supports_fast_speed=model_name == "claude-opus-5-5",
         )
         return AnthropicModel(
             model_name, provider=AnthropicProvider(api_key=api_key), profile=profile
